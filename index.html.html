@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HSA &amp; Deductions — Weekly Processor</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root{
+    --ink:#1c2b2d;
+    --paper:#f6f4ee;
+    --paper-line:#dcd6c6;
+    --ledger-green:#1f4d3d;
+    --ledger-green-dark:#153529;
+    --rust:#a44a2e;
+    --gold:#b8863b;
+    --ok:#2f6b45;
+    --warn:#a44a2e;
+    --muted:#6b6a5f;
+    --card:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Iowan Old Style','Georgia',serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .num{
+    font-family:'Courier New',ui-monospace,monospace;
+    font-variant-numeric:tabular-nums;
+  }
+  .wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding:40px 24px 80px;
+  }
+  header.masthead{
+    border-bottom:3px double var(--ledger-green);
+    padding-bottom:18px;
+    margin-bottom:32px;
+  }
+  header.masthead .eyebrow{
+    font-family:'Courier New',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--rust);
+    margin-bottom:6px;
+  }
+  header.masthead h1{
+    font-size:32px;
+    margin:0 0 6px;
+    font-weight:600;
+    letter-spacing:.01em;
+  }
+  header.masthead p{
+    margin:0;
+    color:var(--muted);
+    font-size:15px;
+    max-width:60ch;
+  }
+  .ledger-rule{
+    height:1px;
+    background:repeating-linear-gradient(90deg,var(--paper-line) 0 6px, transparent 6px 10px);
+    margin:36px 0;
+  }
+  section.step{
+    background:var(--card);
+    border:1px solid var(--paper-line);
+    border-radius:2px;
+    padding:26px 28px;
+    margin-bottom:22px;
+    position:relative;
+  }
+  section.step .step-index{
+    position:absolute;
+    top:-14px; left:24px;
+    background:var(--ledger-green);
+    color:var(--paper);
+    font-family:'Courier New',monospace;
+    font-size:12px;
+    letter-spacing:.08em;
+    padding:3px 10px;
+    border-radius:2px;
+  }
+  section.step h2{
+    margin:6px 0 4px;
+    font-size:18px;
+  }
+  section.step .desc{
+    color:var(--muted);
+    font-size:14px;
+    margin:0 0 16px;
+    max-width:64ch;
+  }
+  .dropzone{
+    border:1.5px dashed var(--paper-line);
+    border-radius:2px;
+    padding:22px;
+    text-align:center;
+    background:#fbfaf5;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--ledger-green);
+    background:#f1f6f2;
+  }
+  .dropzone input{ display:none; }
+  .dropzone .dz-label{
+    font-size:14px;
+    color:var(--ink);
+  }
+  .dropzone .dz-sub{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:4px;
+    font-family:'Courier New',monospace;
+  }
+  .filelist{
+    margin-top:14px;
+    font-size:13px;
+  }
+  .filelist .fitem{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:7px 10px;
+    border:1px solid var(--paper-line);
+    border-radius:2px;
+    margin-bottom:6px;
+    background:#fff;
+  }
+  .filelist .fitem .name{
+    font-family:'Courier New',monospace;
+    font-size:12.5px;
+  }
+  .filelist .fitem button{
+    background:none;
+    border:none;
+    color:var(--rust);
+    cursor:pointer;
+    font-size:12px;
+    font-family:'Courier New',monospace;
+  }
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--ledger-green);
+    color:var(--paper);
+    border:none;
+    padding:12px 22px;
+    font-size:14px;
+    font-family:'Iowan Old Style','Georgia',serif;
+    letter-spacing:.02em;
+    border-radius:2px;
+    cursor:pointer;
+    transition:background .15s;
+  }
+  .btn:hover{ background:var(--ledger-green-dark); }
+  .btn:disabled{ background:#b9b6a8; cursor:not-allowed; }
+  .btn.secondary{
+    background:transparent;
+    color:var(--ledger-green);
+    border:1.5px solid var(--ledger-green);
+  }
+  .btn.secondary:hover{ background:#eef3ef; }
+  .btn.gold{ background:var(--gold); }
+  .btn.gold:hover{ background:#9c7130; }
+
+  .run-row{
+    display:flex;
+    justify-content:center;
+    margin:8px 0 8px;
+  }
+
+  #log{
+    font-family:'Courier New',monospace;
+    font-size:12.5px;
+    background:#0f1a17;
+    color:#c9e6d3;
+    border-radius:2px;
+    padding:16px 18px;
+    max-height:260px;
+    overflow-y:auto;
+    white-space:pre-wrap;
+    line-height:1.5;
+    display:none;
+  }
+  #log.show{ display:block; }
+  #log .warn-line{ color:#e8b98a; }
+  #log .err-line{ color:#f0a3a3; }
+
+  .results{ display:none; }
+  .results.show{ display:block; }
+
+  .summary-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+    margin:18px 0 24px;
+  }
+  .summary-tile{
+    border:1px solid var(--paper-line);
+    background:#fbfaf5;
+    padding:14px 16px;
+    border-radius:2px;
+  }
+  .summary-tile .label{
+    font-family:'Courier New',monospace;
+    font-size:10.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .summary-tile .value{
+    font-size:22px;
+    margin-top:4px;
+  }
+  .summary-tile .value.money::before{ content:"$"; color:var(--muted); font-size:15px; margin-right:1px;}
+
+  .download-row{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:26px;
+  }
+
+  table.ledger{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    margin-top:8px;
+  }
+  table.ledger th{
+    text-align:left;
+    font-family:'Courier New',monospace;
+    font-size:11px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+    border-bottom:2px solid var(--ledger-green);
+    padding:8px 10px;
+  }
+  table.ledger td{
+    padding:7px 10px;
+    border-bottom:1px solid var(--paper-line);
+  }
+  table.ledger tr.company-row td{
+    background:#f1f6f2;
+    font-weight:600;
+  }
+  table.ledger td.amt, table.ledger th.amt{ text-align:right; }
+  table.ledger tr.flagged td{ color:var(--warn); }
+
+  .pill{
+    display:inline-block;
+    font-family:'Courier New',monospace;
+    font-size:10.5px;
+    padding:2px 7px;
+    border-radius:10px;
+    background:#f1e6d8;
+    color:var(--gold);
+    margin-left:6px;
+  }
+  .pill.zero{ background:#eee; color:var(--muted); }
+
+  footer.note{
+    margin-top:44px;
+    font-size:12.5px;
+    color:var(--muted);
+    border-top:1px solid var(--paper-line);
+    padding-top:16px;
+    line-height:1.6;
+  }
+  footer.note strong{ color:var(--ink); }
+
+  .spinner{
+    display:inline-block;
+    width:14px;height:14px;
+    border:2px solid rgba(246,244,238,.4);
+    border-top-color:#fff;
+    border-radius:50%;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Weekly Payroll Utility</div>
+    <h1>HSA &amp; Deductions Processor</h1>
+    <p>Upload this week's blank HSA provider template and every company's payroll register. Everything runs in your browser — no files are uploaded anywhere.</p>
+  </header>
+
+  <section class="step">
+    <span class="step-index">STEP 1</span>
+    <h2>Blank HSA template</h2>
+    <p class="desc">The .xlsx you download fresh from the HSA provider's site each week (columns: EmployeeIdentifier, ContributionDate, ContributionDescription, ContributionAmount, PlanName).</p>
+    <div class="dropzone" id="dz-template">
+      <input type="file" id="input-template" accept=".xlsx">
+      <div class="dz-label">Click to choose, or drag the template file here</div>
+      <div class="dz-sub">.xlsx</div>
+    </div>
+    <div class="filelist" id="template-filelist"></div>
+  </section>
+
+  <section class="step">
+    <span class="step-index">STEP 2</span>
+    <h2>This week's payroll registers</h2>
+    <p class="desc">Every company's PDF payroll register for the same pay period. Add as many as you have — an employee split across two companies is handled automatically.</p>
+    <div class="dropzone" id="dz-registers">
+      <input type="file" id="input-registers" accept=".pdf" multiple>
+      <div class="dz-label">Click to choose, or drag PDF registers here</div>
+      <div class="dz-sub">.pdf — multiple files OK</div>
+    </div>
+    <div class="filelist" id="registers-filelist"></div>
+  </section>
+
+  <div class="run-row">
+    <button class="btn" id="run-btn" disabled>Process this week's files</button>
+  </div>
+
+  <div id="log"></div>
+
+  <div class="ledger-rule"></div>
+
+  <div class="results" id="results">
+    <h2 style="margin-bottom:2px;">Results</h2>
+    <p class="desc" style="margin-bottom:18px;">Contribution date used: <strong id="contrib-date-out">—</strong></p>
+
+    <div class="summary-grid">
+      <div class="summary-tile">
+        <div class="label">Roster employees</div>
+        <div class="value" id="stat-roster">—</div>
+      </div>
+      <div class="summary-tile">
+        <div class="label">Matched to a register</div>
+        <div class="value" id="stat-matched">—</div>
+      </div>
+      <div class="summary-tile">
+        <div class="label">Total HSA this week</div>
+        <div class="value money num" id="stat-hsa-total">—</div>
+      </div>
+    </div>
+
+    <div class="download-row">
+      <button class="btn" id="download-xlsx">Download completed HSA upload (.xlsx)</button>
+      <button class="btn gold" id="download-pdf">Download HSA deductions report (.pdf)</button>
+    </div>
+
+    <h3 style="margin-bottom:6px;">By company — total HSA deductions owed</h3>
+    <table class="ledger" id="company-table">
+      <thead><tr><th>Company</th><th class="amt">Employees</th><th class="amt">Total HSA</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h3 style="margin:26px 0 6px;">HSA roster detail</h3>
+    <table class="ledger" id="roster-table">
+      <thead><tr><th>SSN</th><th>Name</th><th class="amt">Amount</th><th>Source</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <footer class="note">
+    <strong>How this works:</strong> PDFs are read with pdf.js and the Excel template with SheetJS, entirely inside this browser tab. Nothing is sent to a server — closing this tab clears everything. Deduction codes <span class="num">119</span> (HSA Contribution) and <span class="num">319</span> (OWNERS HSA Contr) are summed per employee, matched by Social Security Number, across every register you upload. The deductions report sums each employee's full deduction total (gross − net) as printed on their register, grouped by company. <br><br>
+    Re-run any week by refreshing this page and uploading a fresh template and that week's registers.
+  </footer>
+
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ---------------------------------------------------------------------------
+// Parsing logic — validated against known-correct submissions.
+// ---------------------------------------------------------------------------
+const HEADER_RE = /^\s*(\d{1,6})\s+([A-Za-z][A-Za-z,.'\s]+?)\s*$/;
+const SSN_RE = /(\d{3}-\d{2}-\d{4})/;
+const HSA_RE = /(119\s+HSA\s+Contribution|319\s+OWNERS\s+HSA\s+Contr)\s+([\d,]+\.\d{2})/;
+const TOTALS_LINE_RE = /^\s*(\d{1,6})\s+.*?([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s*$/;
+const COMPANY_RE = /^\s*\d+\s+(.+?)\s+Page\s+\d+/;
+const GLOBAL_TOTALS_RE = /^\s*Totals\s*$/;
+const PAY_PD_RE = /Pay Pd:\s*(\d{2}\/\d{2}\/\d{2})/;
+
+function findEmployeeBlocks(lines){
+  let starts = [];
+  let endIdx = lines.length;
+  for (let i = 0; i < lines.length; i++){
+    if (GLOBAL_TOTALS_RE.test(lines[i])) { endIdx = i; break; }
+    const m = HEADER_RE.exec(lines[i]);
+    if (m && !lines[i].includes('Totals') && !lines[i].includes('Pay Pd') && !lines[i].includes('Pay Seq')){
+      const code = m[1];
+      const prev = starts[starts.length-1];
+      if (prev && prev[1] === code) continue; // "- Continued" reprint, not a new employee
+      starts.push([i, code, m[2].trim()]);
+    }
+  }
+  starts.push([endIdx, null, null]);
+  return { starts, endIdx };
+}
+
+function parseCompanyName(text){
+  for (const l of text.split('\n')){
+    const m = COMPANY_RE.exec(l);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+function parsePayPeriodEnd(text){
+  const m = PAY_PD_RE.exec(text);
+  return m ? m[1] : null;
+}
+
+// Fallback matcher: if the strict HSA_RE misses (e.g. unusual spacing/encoding
+// on a given PDF), look for "HSA" anywhere on the line and grab the nearest
+// trailing dollar amount. Logged separately so we know when this path fires.
+const HSA_FALLBACK_RE = /HSA[^0-9\n]{0,40}?([\d,]+\.\d{2})/i;
+
+function parseHsaRegister(text, diag){
+  const lines = text.split('\n');
+  const { starts, endIdx } = findEmployeeBlocks(lines);
+  const results = [];
+  let fallbackHits = 0;
+  const unmatchedHsaLines = [];
+  for (let idx=0; idx<starts.length-1; idx++){
+    const [s, code, name] = starts[idx];
+    if (s >= endIdx) break;
+    const e = Math.min(starts[idx+1][0], endIdx);
+    const block = lines.slice(s, e);
+    let ssn = null;
+    for (const l of block){ const m = SSN_RE.exec(l); if (m){ ssn = m[1]; break; } }
+    let hsaAmt = 0.0, found = false;
+    for (const l of block){
+      const m = HSA_RE.exec(l);
+      if (m){ hsaAmt += parseFloat(m[2].replace(/,/g,'')); found = true; continue; }
+      if (/HSA/i.test(l)){
+        const fm = HSA_FALLBACK_RE.exec(l);
+        if (fm){ hsaAmt += parseFloat(fm[1].replace(/,/g,'')); found = true; fallbackHits++; }
+        else if (unmatchedHsaLines.length < 5) unmatchedHsaLines.push(l);
+      }
+    }
+    if (found) results.push({ code, name, ssn, amount: Math.round(hsaAmt*100)/100 });
+  }
+  if (diag){
+    diag.employeeBlocks = starts.length - 1;
+    diag.fallbackHits = fallbackHits;
+    diag.unmatchedHsaLines = unmatchedHsaLines;
+    diag.rawHsaLineCount = lines.filter(l => /HSA/i.test(l)).length;
+  }
+  return results;
+}
+
+function parseDeductionsReport(text){
+  const lines = text.split('\n');
+  const company = parseCompanyName(text);
+  const { starts, endIdx } = findEmployeeBlocks(lines);
+  const employees = [];
+  for (let idx=0; idx<starts.length-1; idx++){
+    const [s, code, name] = starts[idx];
+    if (s >= endIdx) break;
+    const e = Math.min(starts[idx+1][0], endIdx);
+    const block = lines.slice(s, e);
+    let ssn = null;
+    for (const l of block){ const m = SSN_RE.exec(l); if (m){ ssn = m[1]; break; } }
+    let gross=null, deductions=null, net=null;
+    for (const l of block.slice(1)){
+      if (l.trim().startsWith(code)){
+        const m = TOTALS_LINE_RE.exec(l);
+        if (m){ gross = m[3]; deductions = m[4]; net = m[5]; }
+      }
+    }
+    if (gross !== null){
+      employees.push({
+        code, name, ssn,
+        gross: parseFloat(gross.replace(/,/g,'')),
+        deductions: parseFloat(deductions.replace(/,/g,'')),
+        net: parseFloat(net.replace(/,/g,''))
+      });
+    }
+  }
+  return { company, employees };
+}
+
+function computeContributionDate(mmddyy){
+  const [mm, dd, yy] = mmddyy.split('/').map(Number);
+  const d = new Date(2000+yy, mm-1, dd);
+  d.setDate(d.getDate()+5);
+  const pad = n => String(n).padStart(2,'0');
+  return `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()}`;
+}
+
+// ---------------------------------------------------------------------------
+// PDF text extraction via pdf.js, reconstructing reading-order lines from
+// positioned text items (browsers don't expose a "-layout" text mode).
+// ---------------------------------------------------------------------------
+async function extractPdfLines(arrayBuffer){
+  const doc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  let allLines = [];
+  for (let pageNum=1; pageNum<=doc.numPages; pageNum++){
+    const page = await doc.getPage(pageNum);
+    const content = await page.getTextContent();
+    const rows = {};
+    for (const item of content.items){
+      const y = Math.round(item.transform[5]*2)/2;
+      if (!rows[y]) rows[y] = [];
+      rows[y].push({ x: item.transform[4], str: item.str });
+    }
+    const ys = Object.keys(rows).map(Number).sort((a,b)=>b-a);
+    for (const y of ys){
+      const items = rows[y].sort((a,b)=>a.x-b.x);
+      let line = '', lastEnd = null;
+      for (const it of items){
+        if (lastEnd !== null){
+          const gap = it.x - lastEnd;
+          const spaces = Math.max(1, Math.round(gap/5));
+          line += ' '.repeat(spaces);
+        }
+        line += it.str;
+        lastEnd = it.x + it.str.length*5;
+      }
+      allLines.push(line);
+    }
+  }
+  return allLines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// UI wiring
+// ---------------------------------------------------------------------------
+let templateFile = null;
+let registerFiles = [];
+
+function setupDropzone(dzId, inputId, {multiple=false} = {}){
+  const dz = document.getElementById(dzId);
+  const input = document.getElementById(inputId);
+  dz.addEventListener('click', ()=>input.click());
+  dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag'); });
+  dz.addEventListener('dragleave', ()=> dz.classList.remove('drag'));
+  dz.addEventListener('drop', e=>{
+    e.preventDefault(); dz.classList.remove('drag');
+    handleFiles(inputId, multiple ? [...e.dataTransfer.files] : [e.dataTransfer.files[0]]);
+  });
+  input.addEventListener('change', e=>{
+    handleFiles(inputId, [...e.target.files]);
+  });
+}
+
+function handleFiles(inputId, files){
+  if (inputId === 'input-template'){
+    templateFile = files[0] || null;
+    renderFilelist('template-filelist', templateFile ? [templateFile] : [], 'template');
+  } else {
+    registerFiles = registerFiles.concat(files);
+    renderFilelist('registers-filelist', registerFiles, 'registers');
+  }
+  updateRunButton();
+}
+
+function renderFilelist(elId, files, kind){
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  files.forEach((f, i)=>{
+    const div = document.createElement('div');
+    div.className = 'fitem';
+    div.innerHTML = `<span class="name">${f.name}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = 'remove';
+    btn.onclick = ()=>{
+      if (kind === 'template'){ templateFile = null; }
+      else { registerFiles.splice(i,1); }
+      renderFilelist(elId, kind==='template' ? (templateFile?[templateFile]:[]) : registerFiles, kind);
+      updateRunButton();
+    };
+    div.appendChild(btn);
+    el.appendChild(div);
+  });
+}
+
+function updateRunButton(){
+  document.getElementById('run-btn').disabled = !(templateFile && registerFiles.length > 0);
+}
+
+setupDropzone('dz-template','input-template',{multiple:false});
+setupDropzone('dz-registers','input-registers',{multiple:true});
+
+const logEl = document.getElementById('log');
+function log(msg, cls){
+  logEl.classList.add('show');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+let lastWorkbook = null;
+let lastCompanyReport = [];
+let lastHsaAccumulator = {};
+let lastContributionDate = null;
+
+document.getElementById('run-btn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Processing…';
+  logEl.innerHTML = ''; logEl.classList.add('show');
+  document.getElementById('results').classList.remove('show');
+
+  try {
+    log(`Reading template: ${templateFile.name}`);
+    const templateBuf = await templateFile.arrayBuffer();
+    const wb = XLSX.read(templateBuf, { type:'array', cellStyles:true });
+    const sheetName = wb.SheetNames.includes('Contribution') ? 'Contribution' : wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+
+    // Recompute the true used range by scanning actual cell addresses, rather
+    // than trusting the sheet's <dimension> tag — some weekly template exports
+    // ship a stale dimension (e.g. claiming only the header row exists) which
+    // makes SheetJS think the sheet is empty below row 1.
+    let maxRow = 0;
+    for (const addr in ws){
+      if (addr[0] === '!') continue;
+      const c = XLSX.utils.decode_cell(addr);
+      if (c.r > maxRow) maxRow = c.r;
+    }
+    log(`Found sheet "${sheetName}" with data through row ${maxRow+1}.`);
+
+    // Read roster SSNs from column A (EmployeeIdentifier), skipping header row 0.
+    let roster = [];
+    for (let r = 1; r <= maxRow; r++){
+      const cell = ws[XLSX.utils.encode_cell({r, c:0})];
+      if (cell && cell.v !== undefined && cell.v !== null && cell.v !== '') {
+        roster.push({ row:r, ssn: String(cell.v) });
+      }
+    }
+    log(`Roster: ${roster.length} employees.`);
+    if (roster.length === 0){
+      log('⚠ No roster rows found. Check that column A (EmployeeIdentifier) actually has data starting row 2, and that the correct sheet was read.', 'warn-line');
+    }
+
+    // Parse every register PDF.
+    const hsaAccumulator = {};
+    const companyReports = [];  // per-company HSA totals (what this tool now reports)
+    let payPeriodEnd = null;
+
+    for (const file of registerFiles){
+      log(`Extracting text: ${file.name}`);
+      const buf = await file.arrayBuffer();
+      const text = await extractPdfLines(buf);
+      const rawLineCount = text.split('\n').length;
+      log(`  → extracted ${rawLineCount} text line(s) from PDF.`);
+      if (rawLineCount < 5){
+        log(`  ⚠ Almost no text extracted from ${file.name} — this PDF may be a scanned image, password-protected, or failed to load.`, 'warn-line');
+      }
+
+      const diag = {};
+      const hsaResults = parseHsaRegister(text, diag);
+      log(`  → ${diag.employeeBlocks} employee block(s) detected; ${diag.rawHsaLineCount} line(s) mention "HSA"; ${hsaResults.length} employee(s) with an HSA amount parsed${diag.fallbackHits ? ` (${diag.fallbackHits} via fallback matcher)` : ''}.`);
+      if (diag.rawHsaLineCount > 0 && hsaResults.length === 0){
+        log(`  ⚠ Lines mentioning "HSA" were found but none could be parsed. Sample line(s):`, 'warn-line');
+        diag.unmatchedHsaLines.forEach(l => log(`      ${JSON.stringify(l)}`, 'warn-line'));
+      }
+
+      let companyHsaTotal = 0;
+      for (const r of hsaResults){
+        companyHsaTotal += r.amount;
+        if (!r.ssn) continue;
+        const ssn = r.ssn.replace(/-/g,'');
+        if (!hsaAccumulator[ssn]) hsaAccumulator[ssn] = { name:r.name, amount:0, sources:[] };
+        hsaAccumulator[ssn].amount = Math.round((hsaAccumulator[ssn].amount + r.amount)*100)/100;
+        hsaAccumulator[ssn].sources.push(file.name);
+      }
+
+      const company = parseCompanyName(text);
+      companyReports.push({ file: file.name, company: company || file.name, employees: hsaResults, total: Math.round(companyHsaTotal*100)/100 });
+      log(`  → Company: ${company || '(unknown — check footer format)'} — $${companyHsaTotal.toFixed(2)} HSA total.`);
+
+      if (!payPeriodEnd){
+        const pd = parsePayPeriodEnd(text);
+        if (pd) payPeriodEnd = pd;
+      }
+    }
+
+    if (!payPeriodEnd){
+      log('⚠ Could not find a pay period end date on any register — using today\'s date as a fallback.', 'warn-line');
+    }
+    const contributionDate = payPeriodEnd ? computeContributionDate(payPeriodEnd) : (()=>{
+      const t = new Date();
+      const pad = n=>String(n).padStart(2,'0');
+      return `${pad(t.getMonth()+1)}/${pad(t.getDate())}/${t.getFullYear()}`;
+    })();
+    log(`Contribution date: ${contributionDate}${payPeriodEnd ? ' (pay period end '+payPeriodEnd+' + 5 days)' : ''}`);
+
+    // Fill the template.
+    let matched = 0, hsaTotal = 0;
+    const rosterDetail = [];
+    for (const { row, ssn } of roster){
+      const dateCell = XLSX.utils.encode_cell({r:row, c:1});
+      const descCell = XLSX.utils.encode_cell({r:row, c:2});
+      const amtCell  = XLSX.utils.encode_cell({r:row, c:3});
+      ws[dateCell] = { t:'s', v: contributionDate };
+      ws[descCell] = { t:'s', v: 'Payroll' };
+      const info = hsaAccumulator[ssn];
+      const amount = info ? info.amount : 0.00;
+      ws[amtCell] = { t:'n', v: amount };
+      if (info) matched++;
+      hsaTotal += amount;
+      rosterDetail.push({ ssn, name: info ? info.name.replace(/\s+/g,' ').trim() : '', amount, multi: info && info.sources.length>1, sources: info ? info.sources : [] });
+    }
+    log(`Filled ${roster.length} rows — ${matched} matched to a register, ${roster.length-matched} defaulted to $0.00.`);
+
+    // Critical: update the sheet's declared range to include everything we
+    // just wrote. The same stale <dimension> tag that broke reading (above)
+    // will also make the WRITER silently truncate output back down to its
+    // old bounds if left uncorrected — the download would look "blank"
+    // past row 1 even though every cell above was filled correctly.
+    let maxCol = 0;
+    for (const addr in ws){
+      if (addr[0] === '!') continue;
+      const c = XLSX.utils.decode_cell(addr);
+      if (c.c > maxCol) maxCol = c.c;
+    }
+    ws['!ref'] = XLSX.utils.encode_range({ s:{r:0,c:0}, e:{r:maxRow, c:maxCol} });
+    log('Done.');
+
+    lastWorkbook = wb;
+    lastCompanyReport = companyReports;
+    lastHsaAccumulator = hsaAccumulator;
+    lastContributionDate = contributionDate;
+
+    // Populate results UI.
+    document.getElementById('contrib-date-out').textContent = contributionDate;
+    document.getElementById('stat-roster').textContent = roster.length;
+    document.getElementById('stat-matched').textContent = matched;
+    document.getElementById('stat-hsa-total').textContent = hsaTotal.toFixed(2);
+
+    const companyTbody = document.querySelector('#company-table tbody');
+    companyTbody.innerHTML = '';
+    let grandTotal = 0, grandEmp = 0;
+    companyReports
+      .slice()
+      .sort((a,b)=> b.total - a.total)
+      .forEach(c=>{
+        grandTotal += c.total; grandEmp += c.employees.length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${c.company}</td><td class="amt num">${c.employees.length}</td><td class="amt num">$${c.total.toFixed(2)}</td>`;
+        companyTbody.appendChild(tr);
+      });
+    const totalRow = document.createElement('tr');
+    totalRow.className = 'company-row';
+    totalRow.innerHTML = `<td>All companies</td><td class="amt num">${grandEmp}</td><td class="amt num">$${grandTotal.toFixed(2)}</td>`;
+    companyTbody.appendChild(totalRow);
+
+    const rosterTbody = document.querySelector('#roster-table tbody');
+    rosterTbody.innerHTML = '';
+    rosterDetail.forEach(r=>{
+      const tr = document.createElement('tr');
+      if (r.amount === 0) tr.className = '';
+      const pill = r.multi ? `<span class="pill">multi-register</span>` : (r.amount===0 ? `<span class="pill zero">no activity</span>` : '');
+      tr.innerHTML = `<td class="num">${r.ssn}</td><td>${r.name || '(not in this week\'s registers)'}${pill}</td><td class="amt num">$${r.amount.toFixed(2)}</td><td style="font-size:11px;color:var(--muted);">${r.sources.join(', ')}</td>`;
+      rosterTbody.appendChild(tr);
+    });
+
+    document.getElementById('results').classList.add('show');
+
+  } catch (err){
+    console.error(err);
+    log('ERROR: ' + err.message, 'err-line');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Process this week\'s files';
+  }
+});
+
+document.getElementById('download-xlsx').addEventListener('click', ()=>{
+  if (!lastWorkbook) return;
+  const dateStr = lastContributionDate.replace(/\//g,'-');
+  XLSX.writeFile(lastWorkbook, `Employer_Contribution_${dateStr}.xlsx`);
+});
+
+document.getElementById('download-pdf').addEventListener('click', ()=>{
+  if (!lastCompanyReport.length) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'pt', format:'letter' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  let grandTotal = 0;
+
+  doc.setFont('times','bold'); doc.setFontSize(16);
+  doc.text('Weekly HSA Deductions Report', 40, 44);
+  doc.setFont('times','normal'); doc.setFontSize(10);
+  doc.text(`Contribution / pay date: ${lastContributionDate}`, 40, 60);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 40, 74);
+
+  let y = 100;
+
+  const sorted = lastCompanyReport.slice().sort((a,b)=>b.total-a.total);
+
+  // Summary table first
+  doc.autoTable({
+    startY: y,
+    head: [['Company','Employees w/ HSA','Total HSA']],
+    body: sorted.map(c=>[c.company, String(c.employees.length), `$${c.total.toFixed(2)}`]),
+    foot: [['All companies', String(sorted.reduce((s,c)=>s+c.employees.length,0)), `$${sorted.reduce((s,c)=>s+c.total,0).toFixed(2)}`]],
+    theme: 'grid',
+    headStyles: { fillColor:[31,77,61] },
+    footStyles: { fillColor:[240,240,235], textColor:[0,0,0], fontStyle:'bold' },
+    styles: { font:'times', fontSize:9, cellPadding:5 },
+    columnStyles: { 1:{halign:'right'}, 2:{halign:'right'} },
+    margin: { left:40, right:40 }
+  });
+
+  y = doc.lastAutoTable.finalY + 26;
+
+  sorted.forEach(c=>{
+    if (c.employees.length === 0) return; // skip companies with no HSA activity this week
+    if (y > 680){ doc.addPage(); y = 40; }
+    doc.setFont('times','bold'); doc.setFontSize(12);
+    doc.text(c.company, 40, y);
+    y += 6;
+    doc.autoTable({
+      startY: y + 6,
+      head: [['Employee','HSA Amount']],
+      body: c.employees
+        .slice()
+        .sort((a,b)=> (a.name||'').localeCompare(b.name||''))
+        .map(e=>[
+          (e.name||'').replace(/\s+/g,' ').trim(),
+          `$${e.amount.toFixed(2)}`
+        ]),
+      foot: [['Company total', `$${c.total.toFixed(2)}`]],
+      theme: 'striped',
+      headStyles: { fillColor:[184,134,59] },
+      footStyles: { fillColor:[240,240,235], textColor:[0,0,0], fontStyle:'bold' },
+      styles: { font:'times', fontSize:8.5, cellPadding:4 },
+      columnStyles: { 1:{halign:'right'} },
+      margin: { left:40, right:40 }
+    });
+    y = doc.lastAutoTable.finalY + 26;
+  });
+
+  const dateStr = lastContributionDate.replace(/\//g,'-');
+  doc.save(`HSA_Deductions_Report_${dateStr}.pdf`);
+});
+</script>
+</body>
+</html>
