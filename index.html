@@ -292,9 +292,60 @@
     animation:spin .7s linear infinite;
   }
   @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* Password gate */
+  #gate{
+    position:fixed; inset:0;
+    background:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:1000;
+  }
+  #gate .gate-card{
+    background:var(--card);
+    border:1px solid var(--paper-line);
+    padding:36px 34px;
+    border-radius:2px;
+    width:100%;
+    max-width:340px;
+    text-align:center;
+  }
+  #gate h2{ margin:0 0 6px; font-size:19px; }
+  #gate p{ margin:0 0 20px; font-size:13px; color:var(--muted); }
+  #gate input{
+    width:100%;
+    padding:10px 12px;
+    font-size:14px;
+    border:1px solid var(--paper-line);
+    border-radius:2px;
+    font-family:'Iowan Old Style','Georgia',serif;
+    margin-bottom:12px;
+    box-sizing:border-box;
+  }
+  #gate .gate-error{
+    color:var(--rust);
+    font-size:12.5px;
+    margin:-4px 0 12px;
+    display:none;
+  }
+  #gate .gate-error.show{ display:block; }
+  #app{ display:none; }
 </style>
 </head>
 <body>
+
+<div id="gate">
+  <div class="gate-card">
+    <h2>HSA &amp; Deductions Processor</h2>
+    <p>This tool handles payroll and SSN data. Enter the password to continue.</p>
+    <input type="password" id="gate-input" placeholder="Password" autocomplete="off">
+    <div class="gate-error" id="gate-error">Incorrect password — try again.</div>
+    <button class="btn" id="gate-submit" style="width:100%;justify-content:center;">Unlock</button>
+  </div>
+</div>
+
+<div id="app">
 <div class="wrap">
 
   <header class="masthead">
@@ -852,6 +903,52 @@ document.getElementById('download-pdf').addEventListener('click', ()=>{
   const dateStr = lastContributionDate.replace(/\//g,'-');
   doc.save(`HSA_Deductions_Report_${dateStr}.pdf`);
 });
+</script>
+</div><!-- #app -->
+
+<script>
+  // --- Password gate ---
+  // Note: this is a lightweight deterrent, not real security — the hash below
+  // is visible in the page source and could be brute-forced offline by anyone
+  // who looks. It stops casual/accidental access to a public URL; it does not
+  // protect against a determined attacker. For real access control, this page
+  // should sit behind a proper auth layer (e.g. Cloudflare Access, Entra ID).
+  const GATE_HASH = '85ab02889586977fb5ab21ad76c3556d2359099c9b0314ea84d644217b7beaaa';
+
+  async function sha256Hex(text){
+    const enc = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest('SHA-256', enc);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  async function tryUnlock(){
+    const input = document.getElementById('gate-input');
+    const err = document.getElementById('gate-error');
+    const hash = await sha256Hex(input.value);
+    if (hash === GATE_HASH){
+      document.getElementById('gate').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      try { sessionStorage.setItem('hsa_tool_unlocked', '1'); } catch(e){}
+    } else {
+      err.classList.add('show');
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  document.getElementById('gate-submit').addEventListener('click', tryUnlock);
+  document.getElementById('gate-input').addEventListener('keydown', e=>{
+    if (e.key === 'Enter') tryUnlock();
+  });
+  document.getElementById('gate-input').focus();
+
+  // Skip the prompt if already unlocked earlier this browser session.
+  try {
+    if (sessionStorage.getItem('hsa_tool_unlocked') === '1'){
+      document.getElementById('gate').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+    }
+  } catch(e){}
 </script>
 </body>
 </html>
